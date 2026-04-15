@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0d1117">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Certificates — Sirichai</title>
+<link rel="manifest" href="manifest.json">
+<script>if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');</script>
+<style>
+:root {
+  --bg: #0d1117; --bg-card: #161b22; --bg-hover: #1c2333;
+  --bg-modal: #1c2333; --bg-input: #0d1117;
+  --text: #e6edf3; --text-secondary: #8b949e; --text-muted: #484f58;
+  --accent: #58a6ff; --border: #30363d;
+  --radius: 12px; --radius-sm: 8px;
+  --active: #3fb950; --expiring: #d29922; --expired: #6e7681;
+  --sidebar-w: 240px;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; -webkit-tap-highlight-color: transparent; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* ══════════ PROFILE BANNER ══════════ */
+.banner { background: linear-gradient(135deg, #161b22 0%, #1c2333 50%, #0d1117 100%); border-bottom: 1px solid var(--border); padding: 48px 24px 32px; text-align: center; }
+.avatar { width: 96px; height: 96px; border-radius: 50%; border: 3px solid var(--accent); object-fit: cover; margin-bottom: 16px; background: var(--bg-card); }
+.profile-name { font-size: 28px; font-weight: 700; margin-bottom: 4px; }
+.profile-title { font-size: 16px; color: var(--text-secondary); margin-bottom: 16px; }
+.social-links { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.social-link { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border: 1px solid var(--border); border-radius: 20px; font-size: 13px; color: var(--text-secondary); transition: all 0.2s; }
+.social-link:hover { border-color: var(--accent); color: var(--accent); text-decoration: none; }
+.social-link svg { width: 16px; height: 16px; fill: currentColor; }
+
+/* ══════════ STATS BAR ══════════ */
+.stats-bar { display: flex; gap: 1px; background: var(--border); border-bottom: 1px solid var(--border); }
+.stat-item { flex: 1; background: var(--bg-card); padding: 16px; text-align: center; }
+.stat-num { font-size: 24px; font-weight: 700; color: var(--accent); }
+.stat-label { font-size: 12px; color: var(--text-secondary); margin-top: 2px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+/* ══════════ MAIN LAYOUT ══════════ */
+.main { display: flex; min-height: calc(100vh - 300px); }
+
+/* ══════════ SIDEBAR ══════════ */
+.sidebar { width: var(--sidebar-w); background: var(--bg-card); border-right: 1px solid var(--border); padding: 20px 16px; flex-shrink: 0; overflow-y: auto; position: sticky; top: 0; height: calc(100vh - 200px); }
+.sidebar-section { margin-bottom: 24px; }
+.sidebar-title { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); margin-bottom: 10px; }
+.search-input { width: 100%; padding: 8px 12px; background: var(--bg-input); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); font-size: 13px; outline: none; }
+.search-input:focus { border-color: var(--accent); }
+.search-input::placeholder { color: var(--text-muted); }
+.filter-btn { display: block; width: 100%; text-align: left; padding: 7px 10px; margin-bottom: 4px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--text-secondary); cursor: pointer; font-size: 13px; font-family: inherit; transition: all 0.15s; }
+.filter-btn:hover { background: var(--bg-hover); color: var(--text); }
+.filter-btn.active { border-color: var(--accent); background: rgba(88,166,255,0.08); color: var(--text); }
+.filter-count { float: right; font-size: 11px; color: var(--text-muted); background: var(--bg); padding: 1px 6px; border-radius: 10px; }
+.skill-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.skill-tag { font-size: 11px; padding: 3px 8px; border-radius: 4px; background: rgba(88,166,255,0.08); color: var(--text-secondary); cursor: pointer; border: 1px solid transparent; transition: all 0.15s; }
+.skill-tag:hover { color: var(--accent); background: rgba(88,166,255,0.15); }
+.skill-tag.active { border-color: var(--accent); color: var(--accent); background: rgba(88,166,255,0.15); }
+
+/* ══════════ CONTENT ══════════ */
+.content { flex: 1; padding: 24px; min-width: 0; }
+.content-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+.result-count { font-size: 14px; color: var(--text-secondary); }
+.sort-select { padding: 6px 10px; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); font-size: 13px; outline: none; }
+
+/* ══════════ CERTIFICATE GRID ══════════ */
+.cert-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.cert-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; cursor: pointer; transition: all 0.2s; }
+.cert-card:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.3); }
+.card-image { width: 100%; aspect-ratio: 4/3; background: var(--bg); display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative; }
+.card-image img { width: 100%; height: 100%; object-fit: contain; padding: 16px; }
+.card-image .no-image { font-size: 48px; opacity: 0.3; }
+.card-status { position: absolute; top: 8px; right: 8px; font-size: 10px; padding: 2px 8px; border-radius: 10px; font-weight: 600; text-transform: uppercase; }
+.card-status.active { background: rgba(63,185,80,0.2); color: var(--active); }
+.card-status.expired { background: rgba(110,118,129,0.3); color: var(--expired); }
+.card-status.revoked { background: rgba(248,81,73,0.2); color: #f85149; }
+.card-body { padding: 16px; }
+.card-category { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--accent); margin-bottom: 6px; }
+.card-title { font-size: 15px; font-weight: 600; line-height: 1.3; margin-bottom: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.card-issuer { font-size: 13px; color: var(--text-secondary); margin-bottom: 8px; }
+.card-date { font-size: 12px; color: var(--text-muted); margin-bottom: 10px; }
+.card-skills { display: flex; gap: 4px; flex-wrap: wrap; }
+.card-skill { font-size: 10px; padding: 2px 6px; background: rgba(88,166,255,0.08); color: var(--text-secondary); border-radius: 3px; }
+
+/* ══════════ DETAIL MODAL ══════════ */
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); backdrop-filter: blur(6px); z-index: 200; display: none; align-items: center; justify-content: center; padding: 20px; }
+.modal-overlay.open { display: flex; }
+.modal { background: var(--bg-modal); border-radius: var(--radius); width: 100%; max-width: 720px; max-height: 90vh; overflow-y: auto; animation: modalIn 0.25s ease-out; }
+@keyframes modalIn { from { opacity: 0; transform: scale(0.95) translateY(10px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+.modal-image { width: 100%; aspect-ratio: 16/9; background: var(--bg); display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: var(--radius) var(--radius) 0 0; }
+.modal-image img { max-width: 100%; max-height: 100%; object-fit: contain; padding: 20px; }
+.modal-image .no-image { font-size: 64px; opacity: 0.3; }
+.modal-body { padding: 24px; }
+.modal-close { position: absolute; top: 16px; right: 16px; background: rgba(0,0,0,0.6); border: none; color: #fff; width: 36px; height: 36px; border-radius: 50%; font-size: 20px; cursor: pointer; z-index: 1; display: flex; align-items: center; justify-content: center; }
+.modal-close:hover { background: rgba(0,0,0,0.8); }
+.modal-cat { font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--accent); margin-bottom: 8px; }
+.modal-title { font-size: 22px; font-weight: 700; margin-bottom: 4px; line-height: 1.3; }
+.modal-issuer { font-size: 15px; color: var(--text-secondary); margin-bottom: 16px; }
+.modal-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+.meta-item { background: var(--bg); border-radius: var(--radius-sm); padding: 12px; }
+.meta-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; margin-bottom: 4px; }
+.meta-value { font-size: 14px; font-weight: 500; }
+.modal-desc { font-size: 14px; color: var(--text-secondary); line-height: 1.6; margin-bottom: 20px; }
+.modal-skills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 20px; }
+.modal-skill { font-size: 12px; padding: 4px 10px; background: rgba(88,166,255,0.1); color: var(--accent); border-radius: 4px; }
+.btn-verify { display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; background: var(--accent); color: #0d1117; border: none; border-radius: var(--radius-sm); font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; }
+.btn-verify:hover { opacity: 0.9; }
+.btn-verify svg { width: 16px; height: 16px; fill: currentColor; }
+.btn-share { padding: 10px 20px; background: none; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-secondary); font-size: 14px; cursor: pointer; font-family: inherit; margin-left: 8px; }
+.btn-share:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ══════════ EMPTY STATE ══════════ */
+.empty-state { text-align: center; padding: 80px 24px; color: var(--text-secondary); }
+.empty-icon { font-size: 48px; margin-bottom: 16px; opacity: 0.5; }
+.empty-text { font-size: 16px; }
+
+/* ══════════ LOADING ══════════ */
+.loading { text-align: center; padding: 80px 24px; color: var(--text-secondary); }
+.spinner { width: 32px; height: 32px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 12px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ══════════ SKELETON ══════════ */
+.skeleton-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.skeleton-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.skeleton-img { width: 100%; aspect-ratio: 4/3; background: linear-gradient(90deg, var(--bg) 25%, var(--bg-hover) 50%, var(--bg) 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite; }
+.skeleton-body { padding: 16px; }
+.skeleton-line { height: 14px; background: linear-gradient(90deg, var(--bg) 25%, var(--bg-hover) 50%, var(--bg) 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite; border-radius: 4px; margin-bottom: 8px; }
+.skeleton-line.w60 { width: 60%; }
+.skeleton-line.w40 { width: 40%; }
+.skeleton-line.w80 { width: 80%; }
+@keyframes shimmer { to { background-position: -200% 0; } }
+
+/* ══════════ MOBILE RESPONSIVE ══════════ */
+@media (max-width: 768px) {
+  .sidebar { display: none; }
+  .main { flex-direction: column; }
+  .content { padding: 16px; }
+  .banner { padding: 32px 16px 24px; }
+  .avatar { width: 72px; height: 72px; }
+  .profile-name { font-size: 22px; }
+  .stats-bar { flex-wrap: wrap; }
+  .stat-item { min-width: 33.33%; }
+  .cert-grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+  .modal { max-height: 95vh; border-radius: 16px 16px 0 0; align-self: flex-end; }
+  .modal-meta { grid-template-columns: 1fr; }
+
+  /* Mobile filter bar */
+  .mobile-filter { display: flex; gap: 8px; padding: 12px 16px; overflow-x: auto; background: var(--bg-card); border-bottom: 1px solid var(--border); -webkit-overflow-scrolling: touch; }
+  .mobile-filter::-webkit-scrollbar { display: none; }
+  .mf-btn { flex-shrink: 0; padding: 6px 14px; border: 1px solid var(--border); border-radius: 20px; background: none; color: var(--text-secondary); font-size: 13px; cursor: pointer; font-family: inherit; white-space: nowrap; }
+  .mf-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(88,166,255,0.08); }
+  .mobile-search { padding: 8px 16px; background: var(--bg-card); border-bottom: 1px solid var(--border); }
+  .mobile-search input { width: 100%; padding: 8px 12px; background: var(--bg-input); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); font-size: 14px; outline: none; }
+  .mobile-search input:focus { border-color: var(--accent); }
+}
+@media (min-width: 769px) {
+  .mobile-filter, .mobile-search { display: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- Profile Banner -->
+<div class="banner">
+  <img class="avatar" id="avatar" src="" alt="Profile" onerror="this.style.display='none'">
+  <div class="profile-name" id="profileName">Sirichai K.</div>
+  <div class="profile-title" id="profileTitle">Software Engineer</div>
+  <div class="social-links">
+    <a class="social-link" href="https://github.com/sirichai" target="_blank">
+      <svg viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+      GitHub
+    </a>
+    <a class="social-link" href="https://linkedin.com/in/sirichai" target="_blank">
+      <svg viewBox="0 0 16 16"><path d="M0 1.146C0 .513.526 0 1.175 0h13.65C15.474 0 16 .513 16 1.146v13.708c0 .633-.526 1.146-1.175 1.146H1.175C.526 16 0 15.487 0 14.854V1.146zm4.943 12.248V6.169H2.542v7.225h2.401zm-1.2-8.212c.837 0 1.358-.554 1.358-1.248-.015-.709-.52-1.248-1.342-1.248-.822 0-1.359.54-1.359 1.248 0 .694.521 1.248 1.327 1.248h.016zm4.908 8.212V9.359c0-.216.016-.432.08-.586.173-.431.568-.878 1.232-.878.869 0 1.216.662 1.216 1.634v3.865h2.401V9.25c0-2.22-1.184-3.252-2.764-3.252-1.274 0-1.845.7-2.165 1.193v.025h-.016a5.54 5.54 0 01.016-.025V6.169h-2.4c.03.678 0 7.225 0 7.225h2.4z"/></svg>
+      LinkedIn
+    </a>
+  </div>
+</div>
+
+<!-- Stats Bar -->
+<div class="stats-bar">
+  <div class="stat-item"><div class="stat-num" id="statTotal">-</div><div class="stat-label">Certificates</div></div>
+  <div class="stat-item"><div class="stat-num" id="statIssuers">-</div><div class="stat-label">Issuers</div></div>
+  <div class="stat-item"><div class="stat-num" id="statSkills">-</div><div class="stat-label">Skills</div></div>
+</div>
+
+<!-- Mobile search + filter -->
+<div class="mobile-search">
+  <input type="text" placeholder="Search certificates..." oninput="onSearch(this.value)" id="mobileSearch">
+</div>
+<div class="mobile-filter" id="mobileFilter"></div>
+
+<!-- Main Layout -->
+<div class="main">
+  <!-- Sidebar (desktop) -->
+  <div class="sidebar">
+    <div class="sidebar-section">
+      <div class="sidebar-title">Search</div>
+      <input class="search-input" type="text" placeholder="Search certificates..." oninput="onSearch(this.value)" id="desktopSearch">
+    </div>
+    <div class="sidebar-section">
+      <div class="sidebar-title">Category</div>
+      <div id="categoryFilters"></div>
+    </div>
+    <div class="sidebar-section">
+      <div class="sidebar-title">Issuer</div>
+      <div id="issuerFilters"></div>
+    </div>
+    <div class="sidebar-section">
+      <div class="sidebar-title">Skills</div>
+      <div class="skill-tags" id="skillFilters"></div>
+    </div>
+  </div>
+
+  <!-- Content -->
+  <div class="content">
+    <div class="content-header">
+      <div class="result-count" id="resultCount"></div>
+      <select class="sort-select" id="sortSelect" onchange="applySortAndRender()">
+        <option value="newest">Newest first</option>
+        <option value="oldest">Oldest first</option>
+        <option value="title">Title A-Z</option>
+        <option value="issuer">Issuer A-Z</option>
+      </select>
+    </div>
+
+    <!-- Skeleton loading -->
+    <div class="skeleton-grid" id="skeleton">
+      <div class="skeleton-card"><div class="skeleton-img"></div><div class="skeleton-body"><div class="skeleton-line w60"></div><div class="skeleton-line w80"></div><div class="skeleton-line w40"></div></div></div>
+      <div class="skeleton-card"><div class="skeleton-img"></div><div class="skeleton-body"><div class="skeleton-line w60"></div><div class="skeleton-line w80"></div><div class="skeleton-line w40"></div></div></div>
+      <div class="skeleton-card"><div class="skeleton-img"></div><div class="skeleton-body"><div class="skeleton-line w60"></div><div class="skeleton-line w80"></div><div class="skeleton-line w40"></div></div></div>
+      <div class="skeleton-card"><div class="skeleton-img"></div><div class="skeleton-body"><div class="skeleton-line w60"></div><div class="skeleton-line w80"></div><div class="skeleton-line w40"></div></div></div>
+      <div class="skeleton-card"><div class="skeleton-img"></div><div class="skeleton-body"><div class="skeleton-line w60"></div><div class="skeleton-line w80"></div><div class="skeleton-line w40"></div></div></div>
+      <div class="skeleton-card"><div class="skeleton-img"></div><div class="skeleton-body"><div class="skeleton-line w60"></div><div class="skeleton-line w80"></div><div class="skeleton-line w40"></div></div></div>
+    </div>
+
+    <!-- Certificate grid -->
+    <div class="cert-grid" id="certGrid" style="display:none;"></div>
+
+    <!-- Empty state -->
+    <div class="empty-state" id="emptyState" style="display:none;">
+      <div class="empty-icon">&#x1F50D;</div>
+      <div class="empty-text">No certificates found</div>
+    </div>
+  </div>
+</div>
+
+<!-- Detail Modal -->
+<div class="modal-overlay" id="detailModal">
+  <div class="modal" style="position:relative;">
+    <button class="modal-close" onclick="closeDetail()">&times;</button>
+    <div class="modal-image" id="modalImage"></div>
+    <div class="modal-body">
+      <div class="modal-cat" id="modalCat"></div>
+      <div class="modal-title" id="modalTitle"></div>
+      <div class="modal-issuer" id="modalIssuer"></div>
+      <div class="modal-meta" id="modalMeta"></div>
+      <div class="modal-desc" id="modalDesc"></div>
+      <div class="modal-skills" id="modalSkills"></div>
+      <div id="modalActions"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════
+// Config — replace API_URL after GAS deploy
+// ═══════════════════════════════════════════════════════════════════
+var API_URL = 'https://script.google.com/macros/s/AKfycbxwAZ7NMoLiI-o-pWibtQmWXzJlJdTSEoifGck4wE4cWzfMCyPJnZS5cmYvM09gs4ha/exec';
+var CACHE_KEY = 'cert_showcase';
+var CACHE_TTL = 5 * 60 * 1000;
+
+// ═══════════════════════════════════════════════════════════════════
+// State
+// ═══════════════════════════════════════════════════════════════════
+var state = {
+  certs: [],
+  filtered: [],
+  search: '',
+  category: 'all',
+  issuer: 'all',
+  skill: '',
+  sort: 'newest'
+};
+
+// ═══════════════════════════════════════════════════════════════════
+// Init
+// ═══════════════════════════════════════════════════════════════════
+(function init() {
+  loadCertificates();
+})();
+
+function loadCertificates() {
+  // Try localStorage cache
+  try {
+    var cached = localStorage.getItem(CACHE_KEY);
+    if (cached) {
+      var parsed = JSON.parse(cached);
+      if (Date.now() - parsed.ts < CACHE_TTL) {
+        onDataLoaded(parsed.data);
+        return;
+      }
+    }
+  } catch(e) {}
+
+  // Fetch from API
+  fetch(API_URL + '?action=getCertificates')
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      try { localStorage.setItem(CACHE_KEY, JSON.stringify({ data: data, ts: Date.now() })); } catch(e) {}
+      onDataLoaded(data);
+    })
+    .catch(function(err) {
+      console.error('Fetch error:', err);
+      // Try stale cache
+      try {
+        var cached = localStorage.getItem(CACHE_KEY);
+        if (cached) { onDataLoaded(JSON.parse(cached).data); return; }
+      } catch(e) {}
+      document.getElementById('skeleton').style.display = 'none';
+      document.getElementById('emptyState').style.display = '';
+    });
+}
+
+function onDataLoaded(data) {
+  state.certs = data.certificates || [];
+  document.getElementById('skeleton').style.display = 'none';
+  document.getElementById('certGrid').style.display = '';
+  renderStats();
+  buildFilters();
+  applyFiltersAndRender();
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// Stats
+// ═══════════════════════════════════════════════════════════════════
+function renderStats() {
+  var issuers = {}, skills = {};
+  for (var i = 0; i < state.certs.length; i++) {
+    var c = state.certs[i];
+    if (c.issuer) issuers[c.issuer] = true;
+    if (c.skills) {
+      c.skills.split(',').forEach(function(s) { s = s.trim(); if (s) skills[s] = true; });
+    }
+  }
+  document.getElementById('statTotal').textContent = state.certs.length;
+  document.getElementById('statIssuers').textContent = Object.keys(issuers).length;
+  document.getElementById('statSkills').textContent = Object.keys(skills).length;
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// Filters
+// ═══════════════════════════════════════════════════════════════════
+function buildFilters() {
+  var categories = {}, issuers = {}, skills = {};
+  for (var i = 0; i < state.certs.length; i++) {
+    var c = state.certs[i];
+    if (c.category) categories[c.category] = (categories[c.category] || 0) + 1;
+    if (c.issuer) issuers[c.issuer] = (issuers[c.issuer] || 0) + 1;
+    if (c.skills) {
+      c.skills.split(',').forEach(function(s) {
+        s = s.trim();
+        if (s) skills[s] = (skills[s] || 0) + 1;
+      });
+    }
+  }
+
+  // Category filters
+  var catHtml = '<button class="filter-btn active" onclick="filterCategory(\'all\', this)">All <span class="filter-count">' + state.certs.length + '</span></button>';
+  for (var cat in categories) {
+    catHtml += '<button class="filter-btn" onclick="filterCategory(\'' + cat + '\', this)">' + capitalize(cat) + ' <span class="filter-count">' + categories[cat] + '</span></button>';
+  }
+  document.getElementById('categoryFilters').innerHTML = catHtml;
+
+  // Issuer filters
+  var issuerHtml = '<button class="filter-btn active" onclick="filterIssuer(\'all\', this)">All <span class="filter-count">' + state.certs.length + '</span></button>';
+  var sortedIssuers = Object.keys(issuers).sort();
+  for (var j = 0; j < sortedIssuers.length; j++) {
+    var iss = sortedIssuers[j];
+    issuerHtml += '<button class="filter-btn" onclick="filterIssuer(\'' + esc(iss) + '\', this)">' + esc(iss) + ' <span class="filter-count">' + issuers[iss] + '</span></button>';
+  }
+  document.getElementById('issuerFilters').innerHTML = issuerHtml;
+
+  // Skill tags
+  var skillHtml = '';
+  var sortedSkills = Object.entries(skills).sort(function(a, b) { return b[1] - a[1]; });
+  for (var k = 0; k < Math.min(sortedSkills.length, 30); k++) {
+    skillHtml += '<span class="skill-tag" onclick="filterSkill(\'' + esc(sortedSkills[k][0]) + '\', this)">' + esc(sortedSkills[k][0]) + '</span>';
+  }
+  document.getElementById('skillFilters').innerHTML = skillHtml;
+
+  // Mobile filter buttons
+  var mfHtml = '<button class="mf-btn active" onclick="filterCategory(\'all\', this)">All</button>';
+  for (var mc in categories) {
+    mfHtml += '<button class="mf-btn" onclick="filterCategory(\'' + mc + '\', this)">' + capitalize(mc) + '</button>';
+  }
+  document.getElementById('mobileFilter').innerHTML = mfHtml;
+}
+
+function filterCategory(cat, el) {
+  state.category = cat;
+  // Update active state
+  if (el) {
+    var parent = el.parentElement;
+    parent.querySelectorAll('.filter-btn, .mf-btn').forEach(function(b) { b.classList.remove('active'); });
+    el.classList.add('active');
+  }
+  applyFiltersAndRender();
+}
+
+function filterIssuer(iss, el) {
+  state.issuer = iss;
+  if (el) {
+    el.parentElement.querySelectorAll('.filter-btn').forEach(function(b) { b.classList.remove('active'); });
+    el.classList.add('active');
+  }
+  applyFiltersAndRender();
+}
+
+function filterSkill(skill, el) {
+  if (state.skill === skill) {
+    state.skill = '';
+    if (el) el.classList.remove('active');
+  } else {
+    state.skill = skill;
+    document.querySelectorAll('.skill-tag').forEach(function(t) { t.classList.remove('active'); });
+    if (el) el.classList.add('active');
+  }
+  applyFiltersAndRender();
+}
+
+function onSearch(val) {
+  state.search = val.toLowerCase().trim();
+  // Sync both search inputs
+  document.getElementById('desktopSearch').value = val;
+  document.getElementById('mobileSearch').value = val;
+  applyFiltersAndRender();
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// Filter + Sort + Render
+// ═══════════════════════════════════════════════════════════════════
+function applyFiltersAndRender() {
+  var filtered = state.certs.filter(function(c) {
+    if (state.category !== 'all' && c.category !== state.category) return false;
+    if (state.issuer !== 'all' && c.issuer !== state.issuer) return false;
+    if (state.skill && (!c.skills || c.skills.toLowerCase().indexOf(state.skill.toLowerCase()) === -1)) return false;
+    if (state.search) {
+      var hay = (c.title + ' ' + c.issuer + ' ' + c.skills + ' ' + c.description).toLowerCase();
+      if (hay.indexOf(state.search) === -1) return false;
+    }
+    return true;
+  });
+
+  state.filtered = filtered;
+  applySortAndRender();
+}
+
+function applySortAndRender() {
+  var sort = document.getElementById('sortSelect').value;
+  var list = state.filtered.slice();
+
+  list.sort(function(a, b) {
+    if (sort === 'newest') return b.issueDate.localeCompare(a.issueDate);
+    if (sort === 'oldest') return a.issueDate.localeCompare(b.issueDate);
+    if (sort === 'title') return a.title.localeCompare(b.title);
+    if (sort === 'issuer') return a.issuer.localeCompare(b.issuer);
+    return 0;
+  });
+
+  renderGrid(list);
+}
+
+function renderGrid(certs) {
+  var grid = document.getElementById('certGrid');
+  grid.innerHTML = '';
+
+  document.getElementById('resultCount').textContent = certs.length + ' certificate' + (certs.length !== 1 ? 's' : '');
+
+  if (certs.length === 0) {
+    grid.style.display = 'none';
+    document.getElementById('emptyState').style.display = '';
+    return;
+  }
+  grid.style.display = '';
+  document.getElementById('emptyState').style.display = 'none';
+
+  for (var i = 0; i < certs.length; i++) {
+    var c = certs[i];
+    var card = document.createElement('div');
+    card.className = 'cert-card';
+    card.onclick = (function(cert) { return function() { openDetail(cert); }; })(c);
+
+    var imgHtml = c.thumbnailUrl
+      ? '<img src="' + esc(c.thumbnailUrl) + '" alt="' + esc(c.title) + '" loading="lazy">'
+      : '<div class="no-image">&#x1F3C6;</div>';
+
+    var skillsHtml = '';
+    if (c.skills) {
+      var sk = c.skills.split(',');
+      for (var j = 0; j < Math.min(sk.length, 3); j++) {
+        skillsHtml += '<span class="card-skill">' + esc(sk[j].trim()) + '</span>';
+      }
+      if (sk.length > 3) skillsHtml += '<span class="card-skill">+' + (sk.length - 3) + '</span>';
+    }
+
+    card.innerHTML =
+      '<div class="card-image">' + imgHtml +
+        '<span class="card-status ' + c.status + '">' + c.status + '</span>' +
+      '</div>' +
+      '<div class="card-body">' +
+        '<div class="card-category">' + esc(c.category) + '</div>' +
+        '<div class="card-title">' + esc(c.title) + '</div>' +
+        '<div class="card-issuer">' + esc(c.issuer) + '</div>' +
+        '<div class="card-date">Issued ' + formatDate(c.issueDate) + '</div>' +
+        '<div class="card-skills">' + skillsHtml + '</div>' +
+      '</div>';
+
+    grid.appendChild(card);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// Detail Modal
+// ═══════════════════════════════════════════════════════════════════
+function openDetail(cert) {
+  var modal = document.getElementById('detailModal');
+
+  // Image
+  var imgEl = document.getElementById('modalImage');
+  if (cert.imageFileId) {
+    imgEl.innerHTML = '<img src="https://drive.google.com/thumbnail?id=' + cert.imageFileId + '&sz=w800" alt="' + esc(cert.title) + '">';
+  } else {
+    imgEl.innerHTML = '<div class="no-image">&#x1F3C6;</div>';
+  }
+
+  document.getElementById('modalCat').textContent = cert.category;
+  document.getElementById('modalTitle').textContent = cert.title;
+  document.getElementById('modalIssuer').textContent = cert.issuer;
+
+  // Meta grid
+  var metaHtml = '';
+  metaHtml += '<div class="meta-item"><div class="meta-label">Issued</div><div class="meta-value">' + formatDate(cert.issueDate) + '</div></div>';
+  metaHtml += '<div class="meta-item"><div class="meta-label">Expires</div><div class="meta-value">' + (cert.expiryDate ? formatDate(cert.expiryDate) : 'No expiration') + '</div></div>';
+  if (cert.credentialId) {
+    metaHtml += '<div class="meta-item"><div class="meta-label">Credential ID</div><div class="meta-value" style="font-size:12px;word-break:break-all;">' + esc(cert.credentialId) + '</div></div>';
+  }
+  metaHtml += '<div class="meta-item"><div class="meta-label">Status</div><div class="meta-value"><span class="card-status ' + cert.status + '" style="position:static;">' + cert.status + '</span></div></div>';
+  document.getElementById('modalMeta').innerHTML = metaHtml;
+
+  // Description
+  document.getElementById('modalDesc').textContent = cert.description || '';
+  document.getElementById('modalDesc').style.display = cert.description ? '' : 'none';
+
+  // Skills
+  var skillsHtml = '';
+  if (cert.skills) {
+    cert.skills.split(',').forEach(function(s) {
+      s = s.trim();
+      if (s) skillsHtml += '<span class="modal-skill">' + esc(s) + '</span>';
+    });
+  }
+  document.getElementById('modalSkills').innerHTML = skillsHtml;
+
+  // Actions
+  var actHtml = '';
+  if (cert.credentialUrl) {
+    actHtml += '<a class="btn-verify" href="' + esc(cert.credentialUrl) + '" target="_blank" rel="noopener"><svg viewBox="0 0 16 16"><path d="M6.354 5.5H4a3 3 0 000 6h3a3 3 0 002.83-4H8.535a2.001 2.001 0 01-3.535 2H4a2 2 0 110-4h1.354a4.007 4.007 0 011-2z"/><path d="M9 5.5a3 3 0 00-2.83 4h1.295a2.001 2.001 0 013.535-2h1a2 2 0 110 4h-1.354a4.007 4.007 0 01-1 2H12a3 3 0 000-6H9z"/></svg>Verify Credential</a>';
+  }
+  actHtml += '<button class="btn-share" onclick="shareCert(\'' + cert.id + '\')">Share</button>';
+  document.getElementById('modalActions').innerHTML = actHtml;
+
+  modal.classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeDetail() {
+  document.getElementById('detailModal').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+function shareCert(id) {
+  var url = window.location.origin + window.location.pathname + '#' + id;
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(url).then(function() {
+      alert('Link copied!');
+    });
+  } else {
+    prompt('Copy this link:', url);
+  }
+}
+
+// Close modal on overlay click
+document.getElementById('detailModal').addEventListener('click', function(e) {
+  if (e.target === this) closeDetail();
+});
+
+// Close modal on Escape
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') closeDetail();
+});
+
+// Deep link: open cert from hash
+window.addEventListener('hashchange', checkHash);
+function checkHash() {
+  var hash = window.location.hash.substring(1);
+  if (hash && state.certs.length) {
+    var cert = state.certs.find(function(c) { return c.id === hash; });
+    if (cert) openDetail(cert);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// Helpers
+// ═══════════════════════════════════════════════════════════════════
+function esc(s) {
+  if (!s) return '';
+  var d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+function capitalize(s) {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+function formatDate(d) {
+  if (!d || d.length < 6) return d || '-';
+  var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var m = parseInt(d.substring(2, 4)) - 1;
+  return months[m] + ' 20' + d.substring(0, 2);
+}
+</script>
+</body>
+</html>
